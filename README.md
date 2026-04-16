@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# InterviewHub MVP
 
-## Getting Started
+Web platform prototype for:
+- Candidate registration/login
+- Interviewer job creation
+- Candidate application + pre-screening
+- Live video interview with Daily
+- Recording link persistence in Supabase
+- Dynamic leaderboard and ranking
 
-First, run the development server:
+## Stack
+- Next.js (App Router) + TypeScript + Tailwind CSS
+- Supabase (Auth, Postgres, Storage-ready schema)
+- Daily API (`@daily-co/daily-js`) for video calls
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Setup
+1. Install dependencies:
+   - `npm install`
+2. Copy environment file:
+   - `copy .env.example .env.local`
+3. Fill `.env.local`:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (required for admin interviewer invite API)
+   - `BOOTSTRAP_ADMIN_SECRET` (required for one-time admin bootstrap endpoint)
+   - `NEXT_PUBLIC_SITE_URL` (used for auth email redirects)
+   - `NEXT_PUBLIC_DAILY_ROOM_URL`
+   - `DAILY_API_KEY` (required for automatic room creation)
+4. In Supabase SQL editor, run `supabase-schema.sql`.
+5. (Optional demo data) run `supabase-seed.sql` after replacing user UUIDs.
+6. Run app:
+   - `npm run dev`
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## MVP Routes
+- `/auth` -> register/login (candidate/interviewer roles)
+- `/auth` -> candidate OTP login/signup + staff password login
+- `/admin/interviewers` -> admin invites interviewer accounts by email
+- `/api/admin/bootstrap` -> one-time admin bootstrap (promote or invite by email)
+- `/interviewer/jobs` -> create jobs and open evaluations
+- `/candidate/jobs` -> apply to jobs, screening, interview room
+- `/candidate/jobs/[jobId]/screening` -> MCQ pre-screening
+- `/candidate/jobs/[jobId]/interview` -> Daily call + recording URL save
+- `/interviewer/jobs/[jobId]/evaluate` -> interviewer scoring + feedback
+- `/leaderboard` -> real-time ranking table
+- `/notifications` -> user notifications
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Ranking Formula
+- `final_score = (screening_score * 0.4) + (interview_score * 0.6)`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Notes
+- Daily cloud recording export URL is stored in `interviews.video_url`.
+- Middleware now enforces role-based portal access for `/candidate/*` and `/interviewer/*`.
+- Resume upload uses the `resumes` Supabase Storage bucket and stores URL in `profiles.resume_url`.
+- Screening now reads real questions from `screening_questions` table.
+- Critical writes (apply, screening submit, evaluation, Daily room create) are via server API routes.
+- Interview scheduling includes interviewer slot creation and candidate slot booking.
+- Candidate auth uses Supabase OTP email flow (configure SMTP in Supabase Auth settings).
+- Candidate auth uses email verification + password login (configure SMTP in Supabase Auth settings).
+- Bootstrap admin once using:
+  - `POST /api/admin/bootstrap`
+  - Header: `x-bootstrap-secret: <BOOTSTRAP_ADMIN_SECRET>`
+  - Body: `{ "email": "your-admin@email.com", "fullName": "Your Admin Name" }`
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Create Interviewer (Admin -> email+password)
+- API route: `POST /api/admin/interviewers/create`
+- This endpoint creates an interviewer account using Supabase Service Role.
+- Body: `{ "email": "interviewer@company.com", "fullName": "Interviewer Name", "password": "StrongPassword!123" }`
